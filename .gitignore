@@ -1,16 +1,17 @@
-# Secrets
-source/.env
 .env
-
-# Run cache and outputs
 .cache/
+run_details/
 output/
-training-output/
-
-# Bill images (keep private)
-train/
-test/
-
-# Python
+submission.zip
 __pycache__/
+.pytest_cache/
 *.pyc
+.venv/
+practice_output/
+
+# Bill images and competition data (keep private)
+samples/*.png
+samples/*.jpg
+samples/*.jpeg
+test/
+practice/
