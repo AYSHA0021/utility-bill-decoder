@@ -1,0 +1,16 @@
+# Secrets
+source/.env
+.env
+
+# Run cache and outputs
+.cache/
+output/
+training-output/
+
+# Bill images (keep private)
+train/
+test/
+
+# Python
+__pycache__/
+*.pyc
