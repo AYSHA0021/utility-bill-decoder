@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bill Decoder</title>
+  <script>
+    // Apply the saved theme before anything paints (no flash).
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem("theme"); } catch (e) {}
+      if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      document.documentElement.setAttribute("data-theme", t);
+    })();
+  </script>
+  <link rel="icon" id="favicon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Noto+Nastaliq+Urdu:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Home">
+      <span class="brand-mark" id="brand-mark">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="3" width="22" height="26" rx="3"/><path d="M17 8l-5 9h5l-2 7 6-10h-5z"/></svg>
+      </span>
+      <span class="brand-name" id="brand-name">Bill Decoder</span>
+    </a>
+    <nav class="views" aria-label="Sections">
+      <button class="view-btn is-active" data-view="decode">Decode a bill</button>
+      <button class="view-btn" data-view="batch">Batch run</button>
+    </nav>
+    <div class="topbar-end">
+      <span class="model" id="model-badge" title="AI model in use"><i class="dot"></i><span>connecting…</span></span>
+      <button class="theme-btn" id="theme-btn" aria-label="Switch between light and dark mode" title="Light / dark mode">
+        <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v2.5M12 20v2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M1.5 12H4M20 12h2.5M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8"/></svg>
+        <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div id="config-warning" class="config-warning" hidden></div>
+
+  <!-- ===================== DECODE ===================== -->
+  <main id="view-decode" class="view">
+    <!-- Landing -->
+    <section id="start" class="start">
+      <div class="start-hero">
+        <div class="start-copy">
+          <h1>Your electricity bill, finally explained.</h1>
+          <p>Upload a K-Electric, LESCO or IESCO bill. Get every charge in plain words, a check that the numbers add up, personal insights, and answers to any question.</p>
+          <ol class="how" aria-label="How it works">
+            <li><b>Upload</b><span>photo, scan or screenshot</span></li>
+            <li><b>Read</b><span>AI extracts every line</span></li>
+            <li><b>Check</b><span>the math is verified</span></li>
+            <li><b>Explain</b><span>insights in English or Urdu</span></li>
+          </ol>
+        </div>
+        <label class="drop" id="drop">
+          <input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden>
+          <span class="drop-icon"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 32V12m0 0l-8 8m8-8l8 8M10 36h28"/></svg></span>
+          <strong>Drop your bill here</strong>
+          <span>or click to choose a PNG or JPG</span>
+          <small>Names and ID numbers are never stored or shown.</small>
+        </label>
+      </div>
+      <div class="gallery-wrap">
+        <h2>Or try a sample bill</h2>
+        <div class="gallery" id="gallery"></div>
+      </div>
+    </section>
+
+    <!-- Workspace -->
+    <section id="workspace" class="workspace" hidden>
+      <aside class="lightbox" id="lightbox">
+        <div class="lightbox-bar">
+          <span id="bill-name" class="bill-name">Bill</span>
+          <div class="lightbox-tools">
+            <button class="ghost" id="zoom-btn" aria-pressed="false">Zoom</button>
+          </div>
+        </div>
+        <div class="paper" id="paper">
+          <img id="bill-img" alt="The uploaded electricity bill">
+          <div class="scan" id="scan" aria-hidden="true"></div>
+        </div>
+      </aside>
+
+      <div class="decoded">
+        <div class="decoded-head">
+          <div class="crumbs" id="crumbs"></div>
+          <div class="head-actions">
+            <button class="secondary small" id="toggle-bill" aria-pressed="false">Hide bill</button>
+            <button class="primary small" id="new-btn">New bill</button>
+          </div>
+        </div>
+
+        <div id="loading" class="loading" hidden>
+          <p class="loading-title">Reading your bill</p>
+          <ol class="steps" id="steps">
+            <li data-step="0">Cleaning up the image</li>
+            <li data-step="1">Reading every line with the AI model</li>
+            <li data-step="2">Checking that the numbers add up</li>
+            <li data-step="3">Preparing your insights</li>
+          </ol>
+        </div>
+
+        <div id="error" class="error-box" hidden></div>
+
+        <div id="result" hidden>
+          <nav class="subnav" role="tablist" aria-label="Bill sections">
+            <button role="tab" class="tab is-active" data-tab="overview">Overview</button>
+            <button role="tab" class="tab" data-tab="insights">Insights <span class="count" id="insights-count"></span></button>
+            <button role="tab" class="tab" data-tab="charges">Charges</button>
+            <button role="tab" class="tab" data-tab="usage">Usage</button>
+            <button role="tab" class="tab" data-tab="ask">Ask</button>
+            <button role="tab" class="tab" data-tab="audit">Bill check <span class="count" id="audit-pill"></span></button>
+            <button role="tab" class="tab" data-tab="fields">Data</button>
+          </nav>
+
+          <!-- Overview -->
+          <div class="panel" data-panel="overview">
+            <div class="hero-card" id="hero"></div>
+            <div class="kpis" id="kpis"></div>
+            <div class="split">
+              <section class="card">
+                <div class="card-head"><h3>Top insights</h3><button class="link" data-goto="insights">See all</button></div>
+                <ul class="mini-insights" id="mini-insights"></ul>
+              </section>
+              <section class="card">
+                <div class="card-head"><h3>Bill split</h3><button class="link" data-goto="charges">Details</button></div>
+                <div class="mini-donut" id="mini-donut"></div>
+              </section>
+            </div>
+            <section class="card">
+              <div class="card-head">
+                <h3>In plain words</h3>
+                <div class="lang" role="group" aria-label="Language">
+                  <button class="lang-btn is-active" data-lang="English">English</button>
+                  <button class="lang-btn" data-lang="Urdu" lang="ur">اردو</button>
+                </div>
+              </div>
+              <div id="summary" class="summary"></div>
+            </section>
+          </div>
+
+          <!-- Insights -->
+          <div class="panel" data-panel="insights" hidden>
+            <div class="panel-intro">
+              <h2>Insights for you</h2>
+              <p id="insights-hint">Worked out from this bill's own numbers. Nothing is guessed.</p>
+            </div>
+            <ul class="insights" id="insights"></ul>
+            <section class="card" id="whatif-block">
+              <div class="card-head"><h3>What if I use less?</h3><span class="hint">Estimate from this bill's own rates</span></div>
+              <input type="range" id="whatif" min="0" max="50" step="5" value="10" aria-label="Units to save, in percent">
+              <div class="whatif-out" id="whatif-out" aria-live="polite"></div>
+            </section>
+          </div>
+
+          <!-- Charges -->
+          <div class="panel" data-panel="charges" hidden>
+            <div class="panel-intro"><h2>Where your money goes</h2><p id="money-hint"></p></div>
+            <div class="charges-layout">
+              <div class="donut-wrap" id="donut"></div>
+              <ul class="legend" id="legend"></ul>
+            </div>
+            <section class="card totals-card"><table class="totals" id="totals"></table></section>
+          </div>
+
+          <!-- Usage -->
+          <div class="panel" data-panel="usage" hidden>
+            <div class="panel-intro"><h2>Your usage over time</h2><p id="usage-hint"></p></div>
+            <div class="stats" id="usage-stats"></div>
+            <section class="card"><div id="usage-chart" class="usage-chart"></div></section>
+            <ul id="notices" class="notices"></ul>
+          </div>
+
+          <!-- Ask -->
+          <div class="panel" data-panel="ask" hidden>
+            <div class="panel-intro"><h2>Ask about your bill</h2><p>Type or speak. Every number is calculated by code, not guessed by the AI.</p></div>
+            <div class="chips" id="chips"></div>
+            <div class="chat" id="chat" aria-live="polite"></div>
+            <form class="ask" id="ask-form">
+              <input id="ask-input" type="text" autocomplete="off" placeholder="e.g. Why is my bill higher than last month?" aria-label="Your question">
+              <button type="button" class="secondary mic" id="mic" title="Speak your question" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+                <span class="sr">Speak</span>
+              </button>
+              <button type="submit" class="primary">Ask</button>
+            </form>
+          </div>
+
+          <!-- Audit -->
+          <div class="panel" data-panel="audit" hidden>
+            <div class="audit-head" id="audit-head"></div>
+            <ul class="checks" id="checks"></ul>
+            <p class="fineprint">These checks never change your bill's values. When one fails, the app asks the AI to re-read only those fields and keeps the reading that passes more checks.</p>
+          </div>
+
+          <!-- Data -->
+          <div class="panel" data-panel="fields" hidden>
+            <div class="panel-intro"><h2>Extracted data</h2><p>Exactly what goes into level1.csv for this bill.</p></div>
+            <div class="panel-actions">
+              <button class="secondary" id="copy-json">Copy JSON</button>
+              <button class="secondary" id="download-json">Download JSON</button>
+              <button class="secondary" id="toggle-raw" aria-pressed="false">Show raw JSON</button>
+            </div>
+            <div id="fields-table"></div>
+            <pre id="raw-json" class="raw" hidden></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================== BATCH ===================== -->
+  <main id="view-batch" class="view" hidden>
+    <section class="batch">
+      <div class="panel-intro big">
+        <h1>Fill the competition CSVs</h1>
+        <p>Choose the data, then run. Every row is filled, row order is kept, and both files are checked before you download them.</p>
+      </div>
+      <div class="presets" id="presets"></div>
+      <form class="batch-form" id="batch-form">
+        <label>Bills folder <input name="bills_dir" value="test/bills" required></label>
+        <label>CSV templates folder <input name="csv_dir" value="test/csv"></label>
+        <label>Output folder <input name="out_dir" value="output" required></label>
+        <button class="primary" type="submit" id="batch-run">Run all bills</button>
+      </form>
+      <div class="batch-progress" id="batch-progress" hidden>
+        <div class="bar"><span id="batch-bar"></span></div>
+        <p id="batch-status" class="batch-status"></p>
+        <ul class="batch-list" id="batch-list"></ul>
+        <div id="batch-done" hidden>
+          <div id="batch-problems"></div>
+          <div class="panel-actions">
+            <a class="primary" href="/api/batch/download/level1.csv">Download level1.csv</a>
+            <a class="primary" href="/api/batch/download/level2.csv">Download level2.csv</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
