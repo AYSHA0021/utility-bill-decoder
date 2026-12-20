@@ -11,6 +11,10 @@
 
 👩‍💻 **Built for Women Tech Quest 2026 — Build Track**
 
+<img src="assets/bill_decoder_validator.gif" width="95%" alt="Validator demo turning messy model output into clean JSON">
+
+<sub>Real output of <code>python source/demo_validate.py</code>: the validation layer cleaning a messy, made-up model response. Runs offline, no API key needed.</sub>
+
 </div>
 
 ---
@@ -89,8 +93,10 @@ utility-bill-decoder/
 ├── source/
 │   ├── main.py            # Extraction + Q&A pipeline (CLI)
 │   ├── check_output.py    # Validates output CSVs
+│   ├── demo_validate.py   # Offline demo of the validation layer
 │   ├── requirements.txt   # Empty: standard library only
 │   └── .env.example       # MODEL_NAME and API_KEY template
+├── assets/                # README demo GIF
 └── README.md
 ```
 
@@ -105,6 +111,12 @@ git clone https://github.com/AYSHA0021/utility-bill-decoder.git
 cd utility-bill-decoder
 
 cp source/.env.example source/.env     # then put your API key in source/.env (never commit it)
+```
+
+**0. Try the validator offline** (no API key):
+
+```bash
+python source/demo_validate.py
 ```
 
 **1. Extract only** (any folder of bill images):
